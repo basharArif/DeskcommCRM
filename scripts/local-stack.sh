@@ -5,6 +5,8 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 ENV_FILE="${LOCAL_ENV_FILE:-.env.local}"
+# Esta stack atende a rede da VM: app e worker em contêiner falam com o IP dela.
+export SUPABASE_BIND_ADDRESS="${SUPABASE_BIND_ADDRESS:-0.0.0.0}"
 COMPOSE=(docker compose -f docker-compose.local.yml --env-file "$ENV_FILE")
 
 usage() {

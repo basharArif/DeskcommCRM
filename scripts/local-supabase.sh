@@ -6,6 +6,17 @@ cd "$ROOT_DIR"
 
 cli() { npx --yes supabase "$@"; }
 
+# Sem isto o Docker publica Kong (:54321) e Postgres (:54322) em 0.0.0.0, e o
+# schema REST inteiro responde à rede sem chave.
+BIND_ADDRESS="${SUPABASE_BIND_ADDRESS:-127.0.0.1}"
+NETWORK="deskcomm-supabase-${BIND_ADDRESS//./-}"
+
+ensure_network() {
+  docker network inspect "$NETWORK" >/dev/null 2>&1 && return 0
+  docker network create \
+    -o "com.docker.network.bridge.host_binding_ipv4=$BIND_ADDRESS" "$NETWORK" >/dev/null
+}
+
 json_value() {
   local key="$1"
   node -e 'let s=""; process.stdin.on("data", c => s += c).on("end", () => {
@@ -37,7 +48,7 @@ start_without_legacy_migrations() {
   # existiam no Supabase Cloud. O baseline é o artefato de instalação fresca.
   mv supabase/migrations "$backup_dir/migrations"
   mkdir supabase/migrations
-  cli start "$@"
+  cli start --network-id "$NETWORK" "$@"
   restore
   trap - EXIT
 }
@@ -66,6 +77,7 @@ apply_baseline() {
 
 case "${1:-}" in
   start)
+    ensure_network
     start_without_legacy_migrations
     apply_baseline
     ;;

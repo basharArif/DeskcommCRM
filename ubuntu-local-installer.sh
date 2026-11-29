@@ -52,7 +52,8 @@ pnpm install --frozen-lockfile
 step "Inicializando Supabase Local (PostgreSQL e serviços oficiais)..."
 # O helper inicia a infraestrutura sem a cadeia histórica quebrada e aplica o
 # baseline, que é a fonte de verdade para uma instalação nova.
-./scripts/local-supabase.sh start
+# Esta instalação atende a rede da VM (APP_URL e API_URL usam o IP dela).
+SUPABASE_BIND_ADDRESS="${SUPABASE_BIND_ADDRESS:-0.0.0.0}" ./scripts/local-supabase.sh start
 
 step "Coletando credenciais do Supabase..."
 # Pega as chaves da API geradas dinamicamente
