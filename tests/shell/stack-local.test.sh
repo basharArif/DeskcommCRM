@@ -89,6 +89,13 @@ check "a sonda enxerga o bloco do WAHA no compose" bash -c '
 check "nenhuma porta do WAHA é publicada sem endereço de bind" bash -c '
   ! eval "$2" "$1" | grep -qE "^ +- \"[0-9]+:[0-9]+\"$"' _ "$COMPOSE" "$BLOCO_WAHA"
 
+# 3000 é disputada por outros projetos na mesma máquina; 3128 é a porta registrada deste.
+check "o compose local publica o app na porta registrada" bash -c '
+  grep -qF "\${APP_PORT:-3128}:3000" "$1" && ! grep -qF "APP_PORT:-3000" "$1"' _ "$COMPOSE"
+check "o .env.local gerado parte da mesma porta" grep -qF 'APP_PORT:-3128' "$ENVGEN"
+check "o Supabase local aceita o retorno do login nessa porta" \
+  grep -qF 'http://localhost:3128/auth/confirm' "$ROOT_DIR/supabase/config.toml"
+
 # ── O .env.local de quem já usa o clone ────────────────────────────────────
 #
 # O instalador roda DENTRO de um clone existente (ele só clona quando não acha

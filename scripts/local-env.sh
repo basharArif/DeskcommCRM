@@ -51,7 +51,7 @@ local_ip() {
 }
 
 choose_port() {
-  local port="${APP_PORT:-3000}"
+  local port="${APP_PORT:-3128}"
   if command -v ss >/dev/null 2>&1; then
     while ss -ltn | awk '{print $4}' | grep -Eq "(^|:)${port}$"; do
       port=$((port + 1))

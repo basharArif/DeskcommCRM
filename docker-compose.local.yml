@@ -23,7 +23,7 @@ services:
       # O `worker` abaixo drena o event_log; ver docker-compose.prod.yml.
       EVENT_LOG_WORKER_DRAINS: ${EVENT_LOG_WORKER_DRAINS:-true}
     ports:
-      - "${APP_PORT:-3000}:3000"
+      - "${APP_PORT:-3128}:3000"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -106,7 +106,7 @@ services:
       # O WAHA recebe o hash com o prefixo para hashear a chave plaintext
       # enviada pelo app em X-Api-Key.
       WAHA_API_KEY: "sha512:${WAHA_API_KEY_SHA512}"
-      WHATSAPP_HOOK_URL: http://host.docker.internal:${APP_PORT:-3000}/api/v1/webhooks/waha
+      WHATSAPP_HOOK_URL: http://host.docker.internal:${APP_PORT:-3128}/api/v1/webhooks/waha
       WHATSAPP_HOOK_EVENTS: "message.any,message.ack,message.edited,message.revoked,session.status,state.change"
       # Nome EXATO da doc do WAHA (events#hmac-authentication): sem o _KEY ele ignora.
       WHATSAPP_HOOK_HMAC_KEY: ${WAHA_HMAC_SECRET}
