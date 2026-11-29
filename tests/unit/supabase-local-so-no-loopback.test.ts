@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
 
-function start(env: Record<string, string> = {}): string[] {
+function start(env: Record<string, string> = {}, temUsuarios = "f"): string[] {
   const root = mkdtempSync(join(tmpdir(), "supa-bind-"));
   dirs.push(root);
   for (const d of ["scripts", "supabase/migrations", "bin"]) mkdirSync(join(root, d), { recursive: true });
@@ -17,7 +17,7 @@ function start(env: Record<string, string> = {}): string[] {
   const log = join(root, "chamadas.log");
   const stubs = {
     npx: `echo "npx $*" >>"${log}"; case "$*" in *status*) echo '{"DB_URL":"postgresql://x"}';; esac`,
-    docker: `echo "docker $*" >>"${log}"; [ "$1 $2" != "network inspect" ]`,
+    docker: `echo "docker $*" >>"${log}"; case "$*" in *auth.users*) echo ${temUsuarios};; esac; [ "$1 $2" != "network inspect" ]`,
   };
   for (const [name, body] of Object.entries(stubs)) {
     writeFileSync(join(root, "bin", name), `#!/bin/sh\n${body}\n`);
@@ -38,7 +38,19 @@ describe("local-supabase.sh start", () => {
     const rede = chamadas.find(criacao) ?? "";
     expect(rede).toContain("com.docker.network.bridge.host_binding_ipv4=127.0.0.1");
     const nome = rede.split(" ").at(-1);
-    expect(chamadas).toContain(`npx --yes supabase start --network-id ${nome}`);
+    expect(chamadas).toContain(`npx --yes supabase@2.117.0 start --network-id ${nome}`);
+  });
+
+  const aplicouBaseline = (chamadas: string[]) => chamadas.some((l) => l.endsWith("-f /tmp/deskcomm-baseline.sql"));
+
+  it("aplica o baseline num banco novo", () => {
+    expect(aplicouBaseline(start())).toBe(true);
+  });
+
+  it("não reaplica o baseline sobre dados que já existem", () => {
+    const chamadas = start({}, "t");
+    expect(aplicouBaseline(chamadas)).toBe(false);
+    expect(chamadas.some((l) => l.includes("create extension"))).toBe(false);
   });
 
   it("só atende a rede quando quem chama pede", () => {

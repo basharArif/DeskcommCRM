@@ -4,7 +4,8 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-cli() { npx --yes supabase "$@"; }
+# Mesma versão do CI: a 3.x recusa o `[inbucket]` do config.toml.
+cli() { npx --yes supabase@2.117.0 "$@"; }
 
 # Sem isto o Docker publica Kong (:54321) e Postgres (:54322) em 0.0.0.0, e o
 # schema REST inteiro responde à rede sem chave.
@@ -55,13 +56,35 @@ start_without_legacy_migrations() {
 
 status_json() { cli status -o json; }
 
-apply_baseline() {
+database_url() {
   local db_url
   db_url="$(status_json | json_value DB_URL)"
   [[ -n "$db_url" && "$db_url" != "null" ]] || {
     printf 'Supabase não retornou DB_URL.\n' >&2
     return 1
   }
+  printf '%s' "$db_url"
+}
+
+# O baseline tem `drop column` e `delete from`: sozinho, só roda em banco sem usuário.
+apply_baseline_if_fresh() {
+  local db_url has_users
+  db_url="$(database_url)"
+  has_users="$(docker run --rm --network host postgres:15-alpine \
+    psql "$db_url" -v ON_ERROR_STOP=1 -tAc 'select exists (select 1 from auth.users)')"
+  case "$has_users" in
+    f) apply_baseline ;;
+    t) printf 'Banco já tem dados: baseline não reaplicado. Para atualizar o schema, faça backup e rode: %s apply-baseline\n' "$0" >&2 ;;
+    *)
+      printf 'Não deu para saber se o banco tem dados; baseline não aplicado.\n' >&2
+      return 1
+      ;;
+  esac
+}
+
+apply_baseline() {
+  local db_url
+  db_url="$(database_url)"
   docker run --rm --network host postgres:15-alpine \
     psql "$db_url" -v ON_ERROR_STOP=1 -c \
     'create extension if not exists "uuid-ossp";
@@ -79,7 +102,7 @@ case "${1:-}" in
   start)
     ensure_network
     start_without_legacy_migrations
-    apply_baseline
+    apply_baseline_if_fresh
     ;;
   status)
     status_json
